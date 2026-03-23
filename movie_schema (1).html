@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ScreenList — Watchlist</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #080a0f;
+    --surface: #0e1117;
+    --border: #1e2330;
+    --accent: #e8c547;
+    --accent2: #5b8dee;
+    --accent3: #e85c4a;
+    --text: #d4d8e8;
+    --muted: #5a6075;
+    --tag-bg: #151b27;
+    --green: #4ade80;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Syne', sans-serif; min-height: 100vh; padding: 40px 24px 80px; }
+
+  .header { text-align: center; margin-bottom: 48px; }
+  .header-label { font-family:'DM Mono',monospace; font-size:11px; letter-spacing:4px; color:var(--accent); text-transform:uppercase; margin-bottom:12px; opacity:.8; }
+  .header h1 { font-family:'Bebas Neue',sans-serif; font-size:clamp(52px,8vw,96px); letter-spacing:4px; color:#fff; line-height:.9; }
+  .header h1 span { color:var(--accent); }
+  .header-sub { font-size:13px; color:var(--muted); margin-top:16px; font-family:'DM Mono',monospace; letter-spacing:1px; }
+
+  .progress-wrap { max-width:700px; margin:32px auto 0; }
+  .progress-stats { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .progress-label { font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); letter-spacing:2px; text-transform:uppercase; }
+  .progress-frac { font-family:'Bebas Neue',sans-serif; font-size:28px; color:var(--accent); letter-spacing:2px; }
+  .progress-bar-bg { width:100%; height:6px; background:var(--border); border-radius:99px; overflow:hidden; }
+  .progress-bar-fill { height:100%; background:linear-gradient(90deg,var(--accent),var(--green)); border-radius:99px; transition:width .4s ease; width:0%; }
+
+  .filter-bar { display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin:28px 0 0; }
+  .filter-btn { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:2px; text-transform:uppercase; padding:6px 16px; border-radius:4px; border:1px solid var(--border); background:var(--tag-bg); color:var(--muted); cursor:pointer; transition:all .15s; }
+  .filter-btn:hover { border-color:var(--accent); color:var(--accent); }
+  .filter-btn.active { background:var(--accent); color:#000; border-color:var(--accent); font-weight:700; }
+
+  .divider { width:100%; height:1px; background:linear-gradient(90deg,transparent,var(--border) 30%,var(--accent) 50%,var(--border) 70%,transparent); margin:48px 0; }
+
+  .section { margin-bottom:64px; max-width:1200px; margin-left:auto; margin-right:auto; }
+  .section-header { display:flex; align-items:center; gap:16px; margin-bottom:28px; }
+  .section-icon { width:36px; height:36px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
+  .section-title { font-family:'Bebas Neue',sans-serif; font-size:28px; letter-spacing:3px; color:#fff; }
+  .section-count { font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); margin-left:auto; letter-spacing:1px; }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:16px; }
+
+  .card {
+    background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:20px;
+    transition:border-color .2s, transform .2s; position:relative; overflow:hidden;
+    cursor:pointer; user-select:none;
+  }
+  .card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:var(--card-accent,var(--accent)); opacity:0; transition:opacity .2s; }
+  .card:hover { border-color:var(--card-accent,var(--accent)); transform:translateY(-2px); }
+  .card:hover::before { opacity:1; }
+  .card.watched { border-color:var(--green) !important; }
+  .card.watched::before { background:var(--green) !important; opacity:1; }
+  .card.watched .card-title { color:#8a9aaa; }
+  .card.watched .watch-btn { background:var(--green); border-color:var(--green); color:#000; }
+
+  .card-year { font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); letter-spacing:2px; margin-bottom:8px; }
+  .card-title { font-size:16px; font-weight:700; color:#fff; margin-bottom:10px; line-height:1.3; transition:color .2s; }
+  .card-director { font-size:12px; color:var(--muted); margin-bottom:12px; font-family:'DM Mono',monospace; }
+  .card-director span { color:var(--text); }
+  .tags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+  .tag { background:var(--tag-bg); border:1px solid var(--border); border-radius:4px; padding:3px 8px; font-size:10px; font-family:'DM Mono',monospace; color:var(--muted); letter-spacing:.5px; text-transform:uppercase; }
+  .tag.accent { border-color:var(--card-accent,var(--accent)); color:var(--card-accent,var(--accent)); }
+  .card-meta { display:flex; justify-content:space-between; align-items:center; margin-top:14px; padding-top:14px; border-top:1px solid var(--border); }
+  .rating { font-family:'DM Mono',monospace; font-size:12px; color:var(--accent); font-weight:500; }
+  .type-badge { font-size:9px; font-family:'DM Mono',monospace; letter-spacing:1.5px; text-transform:uppercase; padding:3px 8px; border-radius:3px; background:var(--tag-bg); color:var(--muted); border:1px solid var(--border); }
+  .type-badge.series { border-color:var(--accent2); color:var(--accent2); }
+  .series-info { font-size:11px; color:var(--muted); font-family:'DM Mono',monospace; margin-top:6px; }
+
+  .watch-btn {
+    display:inline-block; margin-top:12px; font-family:'DM Mono',monospace; font-size:9px;
+    letter-spacing:2px; text-transform:uppercase; padding:5px 12px; border-radius:4px;
+    border:1px solid var(--muted); color:var(--muted); background:transparent; cursor:pointer;
+    transition:all .15s; pointer-events:none;
+  }
+  .card:not(.watched) .watch-btn::after { content:'+ MARK WATCHED'; }
+  .card.watched .watch-btn::after { content:'✓ WATCHED'; }
+  .f-card:not(.watched) .watch-btn::after { content:'+ MARK WATCHED'; }
+  .f-card.watched .watch-btn::after { content:'✓ WATCHED'; }
+
+  .watched-stamp {
+    position:absolute; top:10px; right:10px; background:var(--green); color:#000;
+    font-family:'Bebas Neue',sans-serif; font-size:11px; letter-spacing:2px; padding:2px 8px;
+    border-radius:3px; opacity:0; transform:scale(.7); transition:all .2s; pointer-events:none;
+  }
+  .watched .watched-stamp { opacity:1; transform:scale(1); }
+
+  .franchise { background:var(--surface); border:1px solid var(--border); border-radius:14px; overflow:hidden; margin-bottom:16px; }
+  .franchise-header { padding:20px 24px; background:linear-gradient(135deg,var(--tag-bg),var(--surface)); border-bottom:1px solid var(--border); display:flex; align-items:center; gap:14px; }
+  .franchise-title { font-family:'Bebas Neue',sans-serif; font-size:22px; letter-spacing:2px; color:#fff; flex:1; }
+  .franchise-badge { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:2px; color:var(--accent); border:1px solid var(--accent); padding:4px 10px; border-radius:4px; }
+  .franchise-body { padding:20px 24px; }
+  .franchise-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px; }
+
+  .f-card {
+    background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:14px 16px;
+    transition:border-color .2s; cursor:pointer; user-select:none; position:relative;
+  }
+  .f-card:hover { border-color:var(--card-accent,var(--accent)); }
+  .f-card .card-year { margin-bottom:4px; }
+  .f-card .card-title { font-size:14px; margin-bottom:4px; }
+  .f-card .card-meta { margin-top:10px; padding-top:10px; border-top:1px solid var(--border); }
+  .f-card.watched { border-color:var(--green) !important; }
+  .f-card.watched .card-title { color:#8a9aaa; }
+  .f-card.watched .watch-btn { background:var(--green); border-color:var(--green); color:#000; }
+
+  .phase-label { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:3px; color:var(--accent2); text-transform:uppercase; padding:3px 8px; border:1px solid var(--accent2); border-radius:3px; display:inline-block; margin-bottom:12px; }
+  .phase-group { margin-bottom:20px; }
+
+  /* Filter hide logic */
+  #main.hide-watched .card.watched,
+  #main.hide-watched .f-card.watched { display:none; }
+  #main.show-watched-only .card:not(.watched),
+  #main.show-watched-only .f-card:not(.watched) { display:none; }
+
+  .action-bar { display:flex; justify-content:center; gap:16px; flex-wrap:wrap; margin-bottom:24px; }
+  .action-btn { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:2px; text-transform:uppercase; padding:8px 20px; border-radius:4px; cursor:pointer; transition:all .15s; }
+  .action-btn.reset { border:1px solid var(--border); background:var(--tag-bg); color:var(--muted); }
+  .action-btn.reset:hover { border-color:var(--accent3); color:var(--accent3); }
+  .action-btn.mark-all { border:1px solid var(--green); background:var(--tag-bg); color:var(--green); }
+  .action-btn.mark-all:hover { background:var(--green); color:#000; }
+
+  @media (max-width:600px) {
+    .grid { grid-template-columns:1fr; }
+    .franchise-grid { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-label">Personal Watchlist Schema</div>
+  <h1>SCREEN<span>LIST</span></h1>
+  <div class="header-sub">Click any card to mark as watched &nbsp;·&nbsp; Progress saves automatically in your browser</div>
+  <div class="progress-wrap">
+    <div class="progress-stats">
+      <span class="progress-label">Watched Progress</span>
+      <span class="progress-frac"><span id="watched-count">0</span> / <span id="total-count">0</span></span>
+    </div>
+    <div class="progress-bar-bg"><div class="progress-bar-fill" id="progress-fill"></div></div>
+  </div>
+  <div class="filter-bar">
+    <button class="filter-btn active" onclick="setFilter('all',this)">All Titles</button>
+    <button class="filter-btn" onclick="setFilter('unwatched',this)">Unwatched Only</button>
+    <button class="filter-btn" onclick="setFilter('watched',this)">Watched Only</button>
+  </div>
+</div>
+
+<div id="main" style="max-width:1200px;margin:0 auto;">
+
+<!-- STANDALONE FILMS -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-icon" style="background:#1a1f0e;">🎬</div>
+    <div class="section-title">Standalone Films</div>
+    <div class="section-count">16 titles</div>
+  </div>
+  <div class="grid">
+
+    <div class="card" style="--card-accent:#e8c547;" data-id="no-other-choice" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">2025 · KOREAN</div><div class="card-title">No Other Choice</div>
+      <div class="card-director">Dir. <span>Park Chan-wook</span></div>
+      <div class="tags"><span class="tag accent">Black Comedy</span><span class="tag">Thriller</span></div>
+      <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.6;">Lee Byung-hun, Son Ye-jin · 99% RT · Venice premiere.</div>
+      <div class="card-meta"><span class="rating">★ 7.6 IMDb</span><span class="type-badge">Film</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+    <div class="card" style="--card-accent:#e8a020;" data-id="malcolm-x" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">1992 · BIOGRAPHICAL</div><div class="card-title">Malcolm X</div>
+      <div class="card-director">Dir. <span>Spike Lee</span></div>
+      <div class="tags"><span class="tag accent">Biography</span><span class="tag">History</span></div>
+      <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.6;">Denzel Washington · Epic 3h22m civil rights biography.</div>
+      <div class="card-meta"><span class="rating">★ 7.7 IMDb</span><span class="type-badge">Film</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+    <div class="card" style="--card-accent:#c8a870;" data-id="gandhi" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">1982 · BIOGRAPHICAL</div><div class="card-title">Gandhi</div>
+      <div class="card-director">Dir. <span>Richard Attenborough</span></div>
+      <div class="tags"><span class="tag accent">Biography</span><span class="tag">8 Oscars</span></div>
+      <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.6;">Ben Kingsley · Life of Mahatma Gandhi · Best Picture.</div>
+      <div class="card-meta"><span class="rating">★ 8.0 IMDb</span><span class="type-badge">Film</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+    <div class="card" style="--card-accent:#5b8dee;" data-id="17-again" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">2009 · COMEDY</div><div class="card-title">17 Again</div>
+      <div class="card-director">Dir. <span>Burr Steers</span></div>
+      <div class="tags"><span class="tag accent">Comedy</span><span class="tag">Fantasy</span></div>
+      <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.6;">Zac Efron, Matthew Perry · 37-year-old gets a second chance.</div>
+      <div class="card-meta"><span class="rating">★ 6.4 IMDb</span><span class="type-badge">Film</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+    <div class="card" style="--card-accent:#e85c4a;" data-id="goodfellas" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">1990 · CRIME</div><div class="card-title">Goodfellas</div>
+      <div class="card-director">Dir. <span>Martin Scorsese</span></div>
+      <div class="tags"><span class="tag accent">Crime</span><span class="tag">Masterpiece</span></div>
+      <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.6;">Ray Liotta, Pesci, De Niro · Rise and fall of Henry Hill.</div>
+      <div class="card-meta"><span class="rating">★ 8.7 IMDb</span><span class="type-badge">Film</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+    <div class="card" style="--card-accent:#e85c4a;" data-id="scarface" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">1983 · CRIME</div><div class="card-title">Scarface</div>
+      <div class="card-director">Dir. <span>Brian De Palma</span></div>
+      <div class="tags"><span class="tag accent">Crime</span><span class="tag">Cult Classic</span></div>
+      <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.6;">Al Pacino · Tony Montana's rise to Miami drug lord.</div>
+      <div class="card-meta"><span class="rating">★ 8.3 IMDb</span><span class="type-badge">Film</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+    <div class="card" style="--card-accent:#b06aff;" data-id="les-miserables" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">2019 · FRENCH</div><div class="card-title">Les Misérables</div>
+      <div class="card-director">Dir. <span>Ladj Ly</span></div>
+      <div class="tags"><span class="tag accent">Drama</span><span class="tag">Cannes</span></div>
+      <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.6;">Cannes Jury Prize · Police drama in Paris banlieues. Not the musical.</div>
+      <div class="card-meta"><span class="rating">★ 7.5 IMDb</span><span class="type-badge">Film</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+    <div class="card" style="--card-accent:#b06aff;" data-id="la-haine" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">1995 · FRENCH</div><div class="card-title">La Haine</div>
+      <div class="card-director">Dir. <span>Mathieu Kassovitz</span></div>
+      <div class="tags"><span class="tag accent">Drama</span><span class="tag">B&amp;W</span></div>
+      <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.6;">24 hrs in Paris banlieues with three young men. Black and white.</div>
+      <div class="card-meta"><span class="rating">★ 8.1 IMDb</span><span class="type-badge">Film</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+    <div class="card" style="--card-accent:#5b8dee;" data-id="cat-in-hat" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">2003 · FAMILY</div><div class="card-title">The Cat in the Hat</div>
+      <div class="card-director">Dir. <span>Bo Welch</span></div>
+      <div class="tags"><span class="tag accent">Family</span><span class="tag">Comedy</span></div>
+      <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.6;">Mike Myers · Live-action Dr. Seuss adaptation.</div>
+      <div class="card-meta"><span class="rating">★ 4.6 IMDb</span><span class="type-badge">Film</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+    <div class="card" style="--card-accent:#e8c547;" data-id="forrest-gump" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">1994 · DRAMA</div><div class="card-title">Forrest Gump</div>
+      <div class="card-director">Dir. <span>Robert Zemeckis</span></div>
+      <div class="tags"><span class="tag accent">Drama</span><span class="tag">Best Picture</span></div>
+      <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.6;">Tom Hanks · Man witnesses key American historical events.</div>
+      <div class="card-meta"><span class="rating">★ 8.8 IMDb</span><span class="type-badge">Film</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+    <div class="card" style="--card-accent:#e85c4a;" data-id="fight-club" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">1999 · THRILLER</div><div class="card-title">Fight Club</div>
+      <div class="card-director">Dir. <span>David Fincher</span></div>
+      <div class="tags"><span class="tag accent">Thriller</span><span class="tag">Cult</span></div>
+      <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.6;">Brad Pitt, Edward Norton · Insomniac forms underground fight club.</div>
+      <div class="card-meta"><span class="rating">★ 8.8 IMDb</span><span class="type-badge">Film</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+    <div class="card" style="--card-accent:#e8c547;" data-id="whiplash" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">2014 · MUSIC DRAMA</div><div class="card-title">Whiplash</div>
+      <div class="card-director">Dir. <span>Damien Chazelle</span></div>
+      <div class="tags"><span class="tag accent">Music</span><span class="tag">3 Oscars</span></div>
+      <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.6;">Miles Teller, J.K. Simmons · Drummer pushed to greatness.</div>
+      <div class="card-meta"><span class="rating">★ 8.5 IMDb</span><span class="type-badge">Film</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+    <div class="card" style="--card-accent:#c8a870;" data-id="the-apprentice" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">2024 · BIOGRAPHICAL</div><div class="card-title">The Apprentice</div>
+      <div class="card-director">Dir. <span>Ali Abbasi</span></div>
+      <div class="tags"><span class="tag accent">Biography</span><span class="tag">Drama</span></div>
+      <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.6;">Sebastian Stan, Jeremy Strong · Young Trump's rise with Roy Cohn.</div>
+      <div class="card-meta"><span class="rating">★ 7.0 IMDb</span><span class="type-badge">Film</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+    <div class="card" style="--card-accent:#5b8dee;" data-id="step-brothers" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">2008 · COMEDY</div><div class="card-title">Step Brothers</div>
+      <div class="card-director">Dir. <span>Adam McKay</span></div>
+      <div class="tags"><span class="tag accent">Comedy</span><span class="tag">Absurd</span></div>
+      <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.6;">Will Ferrell, John C. Reilly · Two grown men become stepbrothers.</div>
+      <div class="card-meta"><span class="rating">★ 6.9 IMDb</span><span class="type-badge">Film</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+    <div class="card" style="--card-accent:#e8c547;" data-id="mid90s" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">2018 · INDIE</div><div class="card-title">Mid90s</div>
+      <div class="card-director">Dir. <span>Jonah Hill</span></div>
+      <div class="tags"><span class="tag accent">Coming-of-Age</span><span class="tag">Indie</span></div>
+      <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.6;">13-year-old befriends skaters in 1990s LA. Shot on 16mm.</div>
+      <div class="card-meta"><span class="rating">★ 7.2 IMDb</span><span class="type-badge">Film</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+    <div class="card" style="--card-accent:#e85c4a;" data-id="american-psycho" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">2000 · THRILLER</div><div class="card-title">American Psycho</div>
+      <div class="card-director">Dir. <span>Mary Harron</span></div>
+      <div class="tags"><span class="tag accent">Thriller</span><span class="tag">Satire</span></div>
+      <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.6;">Christian Bale · Wall Street banker hides a murderous alter ego.</div>
+      <div class="card-meta"><span class="rating">★ 7.6 IMDb</span><span class="type-badge">Film</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+  </div>
+</div>
+<div class="divider"></div>
+
+<!-- ROCKY -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-icon" style="background:#1a0a0a;">🥊</div>
+    <div class="section-title">Rocky Franchise</div>
+    <div class="section-count">excl. Rocky (1976)</div>
+  </div>
+  <div class="franchise">
+    <div class="franchise-header"><div class="franchise-title">THE ROCKY SERIES</div><div class="franchise-badge">8 FILMS</div></div>
+    <div class="franchise-body">
+      <div class="franchise-grid">
+        <div class="f-card" style="--card-accent:#e85c4a;" data-id="rocky-2" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">1979</div><div class="card-title">Rocky II</div><div class="card-director">Dir. <span>Sylvester Stallone</span></div><div class="card-meta"><span class="rating">★ 7.2</span><span class="type-badge">Film</span></div><div class="watch-btn"></div></div>
+        <div class="f-card" style="--card-accent:#e85c4a;" data-id="rocky-3" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">1982</div><div class="card-title">Rocky III</div><div class="card-director">Dir. <span>Sylvester Stallone</span></div><div class="card-meta"><span class="rating">★ 6.8</span><span class="type-badge">Film</span></div><div class="watch-btn"></div></div>
+        <div class="f-card" style="--card-accent:#e85c4a;" data-id="rocky-4" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">1985</div><div class="card-title">Rocky IV</div><div class="card-director">Dir. <span>Sylvester Stallone</span></div><div class="card-meta"><span class="rating">★ 6.9</span><span class="type-badge">Film</span></div><div class="watch-btn"></div></div>
+        <div class="f-card" style="--card-accent:#e85c4a;" data-id="rocky-5" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">1990</div><div class="card-title">Rocky V</div><div class="card-director">Dir. <span>John G. Avildsen</span></div><div class="card-meta"><span class="rating">★ 5.4</span><span class="type-badge">Film</span></div><div class="watch-btn"></div></div>
+        <div class="f-card" style="--card-accent:#e85c4a;" data-id="rocky-balboa" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2006</div><div class="card-title">Rocky Balboa</div><div class="card-director">Dir. <span>Sylvester Stallone</span></div><div class="card-meta"><span class="rating">★ 7.1</span><span class="type-badge">Film</span></div><div class="watch-btn"></div></div>
+        <div class="f-card" style="--card-accent:#e85c4a;" data-id="creed" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2015</div><div class="card-title">Creed</div><div class="card-director">Dir. <span>Ryan Coogler</span></div><div class="card-meta"><span class="rating">★ 7.6</span><span class="type-badge">Film</span></div><div class="watch-btn"></div></div>
+        <div class="f-card" style="--card-accent:#e85c4a;" data-id="creed-2" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2018</div><div class="card-title">Creed II</div><div class="card-director">Dir. <span>Steven Caple Jr.</span></div><div class="card-meta"><span class="rating">★ 7.0</span><span class="type-badge">Film</span></div><div class="watch-btn"></div></div>
+        <div class="f-card" style="--card-accent:#e85c4a;" data-id="creed-3" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2023</div><div class="card-title">Creed III</div><div class="card-director">Dir. <span>Michael B. Jordan</span></div><div class="card-meta"><span class="rating">★ 7.0</span><span class="type-badge">Film</span></div><div class="watch-btn"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="divider"></div>
+
+<!-- BATMAN -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-icon" style="background:#0a0a1a;">🦇</div>
+    <div class="section-title">Batman Franchise</div>
+    <div class="section-count">All 9 Films</div>
+  </div>
+  <div class="franchise">
+    <div class="franchise-header"><div class="franchise-title">THE BATMAN SERIES</div><div class="franchise-badge">9 FILMS</div></div>
+    <div class="franchise-body">
+      <div class="phase-group"><div class="phase-label">Tim Burton Era</div>
+        <div class="franchise-grid">
+          <div class="f-card" style="--card-accent:#5b8dee;" data-id="batman-89" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">1989</div><div class="card-title">Batman</div><div class="card-director">Dir. <span>Tim Burton</span></div><div class="card-meta"><span class="rating">★ 7.5</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#5b8dee;" data-id="batman-returns" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">1992</div><div class="card-title">Batman Returns</div><div class="card-director">Dir. <span>Tim Burton</span></div><div class="card-meta"><span class="rating">★ 7.1</span></div><div class="watch-btn"></div></div>
+        </div>
+      </div>
+      <div class="phase-group"><div class="phase-label">Schumacher Era</div>
+        <div class="franchise-grid">
+          <div class="f-card" style="--card-accent:#5b8dee;" data-id="batman-forever" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">1995</div><div class="card-title">Batman Forever</div><div class="card-director">Dir. <span>Joel Schumacher</span></div><div class="card-meta"><span class="rating">★ 5.4</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#5b8dee;" data-id="batman-robin" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">1997</div><div class="card-title">Batman &amp; Robin</div><div class="card-director">Dir. <span>Joel Schumacher</span></div><div class="card-meta"><span class="rating">★ 3.8</span></div><div class="watch-btn"></div></div>
+        </div>
+      </div>
+      <div class="phase-group"><div class="phase-label">Nolan Dark Knight Trilogy</div>
+        <div class="franchise-grid">
+          <div class="f-card" style="--card-accent:#e8c547;" data-id="batman-begins" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2005</div><div class="card-title">Batman Begins</div><div class="card-director">Dir. <span>Christopher Nolan</span></div><div class="card-meta"><span class="rating">★ 8.2</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#e8c547;" data-id="dark-knight" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2008</div><div class="card-title">The Dark Knight</div><div class="card-director">Dir. <span>Christopher Nolan</span></div><div class="card-meta"><span class="rating">★ 9.0</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#e8c547;" data-id="dark-knight-rises" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2012</div><div class="card-title">The Dark Knight Rises</div><div class="card-director">Dir. <span>Christopher Nolan</span></div><div class="card-meta"><span class="rating">★ 8.4</span></div><div class="watch-btn"></div></div>
+        </div>
+      </div>
+      <div class="phase-group"><div class="phase-label">DCEU / Reboot Era</div>
+        <div class="franchise-grid">
+          <div class="f-card" style="--card-accent:#5b8dee;" data-id="bvs" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2016</div><div class="card-title">Batman v Superman</div><div class="card-director">Dir. <span>Zack Snyder</span></div><div class="card-meta"><span class="rating">★ 6.5</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#5b8dee;" data-id="the-batman" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2022</div><div class="card-title">The Batman</div><div class="card-director">Dir. <span>Matt Reeves</span></div><div class="card-meta"><span class="rating">★ 7.8</span></div><div class="watch-btn"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="divider"></div>
+
+<!-- MCU -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-icon" style="background:#0a0a1a;">⚡</div>
+    <div class="section-title">Marvel Cinematic Universe</div>
+    <div class="section-count">Phase 2 · 3 · 4 · 5</div>
+  </div>
+  <div class="franchise">
+    <div class="franchise-header"><div class="franchise-title">MCU — PHASE 2</div><div class="franchise-badge">3 FILMS</div></div>
+    <div class="franchise-body"><div class="franchise-grid">
+      <div class="f-card" style="--card-accent:#e85c4a;" data-id="gotg1" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2014</div><div class="card-title">Guardians of the Galaxy</div><div class="card-meta"><span class="rating">★ 8.0</span></div><div class="watch-btn"></div></div>
+      <div class="f-card" style="--card-accent:#e85c4a;" data-id="age-of-ultron" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2015</div><div class="card-title">Avengers: Age of Ultron</div><div class="card-meta"><span class="rating">★ 7.3</span></div><div class="watch-btn"></div></div>
+      <div class="f-card" style="--card-accent:#e85c4a;" data-id="antman1" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2015</div><div class="card-title">Ant-Man</div><div class="card-meta"><span class="rating">★ 7.3</span></div><div class="watch-btn"></div></div>
+    </div></div>
+  </div>
+  <div class="franchise" style="margin-top:16px;">
+    <div class="franchise-header"><div class="franchise-title">MCU — PHASE 3</div><div class="franchise-badge">11 FILMS</div></div>
+    <div class="franchise-body"><div class="franchise-grid">
+      <div class="f-card" style="--card-accent:#5b8dee;" data-id="civil-war" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2016</div><div class="card-title">Captain America: Civil War</div><div class="card-meta"><span class="rating">★ 7.8</span></div><div class="watch-btn"></div></div>
+      <div class="f-card" style="--card-accent:#5b8dee;" data-id="doctor-strange" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2016</div><div class="card-title">Doctor Strange</div><div class="card-meta"><span class="rating">★ 7.5</span></div><div class="watch-btn"></div></div>
+      <div class="f-card" style="--card-accent:#5b8dee;" data-id="gotg2" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2017</div><div class="card-title">Guardians Vol. 2</div><div class="card-meta"><span class="rating">★ 7.6</span></div><div class="watch-btn"></div></div>
+      <div class="f-card" style="--card-accent:#5b8dee;" data-id="spiderman-homecoming" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2017</div><div class="card-title">Spider-Man: Homecoming</div><div class="card-meta"><span class="rating">★ 7.4</span></div><div class="watch-btn"></div></div>
+      <div class="f-card" style="--card-accent:#5b8dee;" data-id="ragnarok" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2017</div><div class="card-title">Thor: Ragnarok</div><div class="card-meta"><span class="rating">★ 7.9</span></div><div class="watch-btn"></div></div>
+      <div class="f-card" style="--card-accent:#5b8dee;" data-id="black-panther" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2018</div><div class="card-title">Black Panther</div><div class="card-meta"><span class="rating">★ 7.3</span></div><div class="watch-btn"></div></div>
+      <div class="f-card" style="--card-accent:#5b8dee;" data-id="infinity-war" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2018</div><div class="card-title">Avengers: Infinity War</div><div class="card-meta"><span class="rating">★ 8.4</span></div><div class="watch-btn"></div></div>
+      <div class="f-card" style="--card-accent:#5b8dee;" data-id="antman-wasp" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2018</div><div class="card-title">Ant-Man and the Wasp</div><div class="card-meta"><span class="rating">★ 7.1</span></div><div class="watch-btn"></div></div>
+      <div class="f-card" style="--card-accent:#5b8dee;" data-id="captain-marvel" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2019</div><div class="card-title">Captain Marvel</div><div class="card-meta"><span class="rating">★ 6.8</span></div><div class="watch-btn"></div></div>
+      <div class="f-card" style="--card-accent:#5b8dee;" data-id="endgame" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2019</div><div class="card-title">Avengers: Endgame</div><div class="card-meta"><span class="rating">★ 8.4</span></div><div class="watch-btn"></div></div>
+      <div class="f-card" style="--card-accent:#5b8dee;" data-id="far-from-home" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2019</div><div class="card-title">Spider-Man: Far From Home</div><div class="card-meta"><span class="rating">★ 7.5</span></div><div class="watch-btn"></div></div>
+    </div></div>
+  </div>
+  <div class="franchise" style="margin-top:16px;">
+    <div class="franchise-header"><div class="franchise-title">MCU — PHASE 4 &amp; 5</div><div class="franchise-badge">MULTIVERSE SAGA</div></div>
+    <div class="franchise-body">
+      <div class="phase-group"><div class="phase-label">Phase 4</div>
+        <div class="franchise-grid">
+          <div class="f-card" style="--card-accent:#b06aff;" data-id="black-widow" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2021</div><div class="card-title">Black Widow</div><div class="card-meta"><span class="rating">★ 6.7</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#b06aff;" data-id="shang-chi" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2021</div><div class="card-title">Shang-Chi and the Ten Rings</div><div class="card-meta"><span class="rating">★ 7.4</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#b06aff;" data-id="eternals" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2021</div><div class="card-title">Eternals</div><div class="card-meta"><span class="rating">★ 6.3</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#b06aff;" data-id="no-way-home" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2021</div><div class="card-title">Spider-Man: No Way Home</div><div class="card-meta"><span class="rating">★ 8.2</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#b06aff;" data-id="mom" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2022</div><div class="card-title">Doctor Strange: Multiverse of Madness</div><div class="card-meta"><span class="rating">★ 6.9</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#b06aff;" data-id="love-thunder" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2022</div><div class="card-title">Thor: Love and Thunder</div><div class="card-meta"><span class="rating">★ 6.3</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#b06aff;" data-id="wakanda-forever" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2022</div><div class="card-title">Black Panther: Wakanda Forever</div><div class="card-meta"><span class="rating">★ 6.7</span></div><div class="watch-btn"></div></div>
+        </div>
+      </div>
+      <div class="phase-group"><div class="phase-label">Phase 5</div>
+        <div class="franchise-grid">
+          <div class="f-card" style="--card-accent:#e8c547;" data-id="quantumania" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2023</div><div class="card-title">Ant-Man: Quantumania</div><div class="card-meta"><span class="rating">★ 6.0</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#e8c547;" data-id="gotg3" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2023</div><div class="card-title">Guardians of the Galaxy Vol. 3</div><div class="card-meta"><span class="rating">★ 7.9</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#e8c547;" data-id="the-marvels" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2023</div><div class="card-title">The Marvels</div><div class="card-meta"><span class="rating">★ 5.6</span></div><div class="watch-btn"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="divider"></div>
+
+<!-- STAR WARS -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-icon" style="background:#0a1010;">⚔️</div>
+    <div class="section-title">Star Wars Franchise</div>
+    <div class="section-count">Skywalker Saga + Anthology</div>
+  </div>
+  <div class="franchise">
+    <div class="franchise-header"><div class="franchise-title">STAR WARS — ALL FILMS</div><div class="franchise-badge">11 FILMS</div></div>
+    <div class="franchise-body">
+      <div class="phase-group"><div class="phase-label">Prequel Trilogy</div>
+        <div class="franchise-grid">
+          <div class="f-card" style="--card-accent:#5b8dee;" data-id="sw-ep1" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">1999</div><div class="card-title">Episode I: The Phantom Menace</div><div class="card-meta"><span class="rating">★ 6.5</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#5b8dee;" data-id="sw-ep2" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2002</div><div class="card-title">Episode II: Attack of the Clones</div><div class="card-meta"><span class="rating">★ 6.5</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#5b8dee;" data-id="sw-ep3" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2005</div><div class="card-title">Episode III: Revenge of the Sith</div><div class="card-meta"><span class="rating">★ 7.5</span></div><div class="watch-btn"></div></div>
+        </div>
+      </div>
+      <div class="phase-group"><div class="phase-label">Original Trilogy</div>
+        <div class="franchise-grid">
+          <div class="f-card" style="--card-accent:#e8c547;" data-id="sw-ep4" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">1977</div><div class="card-title">Episode IV: A New Hope</div><div class="card-meta"><span class="rating">★ 8.6</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#e8c547;" data-id="sw-ep5" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">1980</div><div class="card-title">Episode V: The Empire Strikes Back</div><div class="card-meta"><span class="rating">★ 8.7</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#e8c547;" data-id="sw-ep6" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">1983</div><div class="card-title">Episode VI: Return of the Jedi</div><div class="card-meta"><span class="rating">★ 8.3</span></div><div class="watch-btn"></div></div>
+        </div>
+      </div>
+      <div class="phase-group"><div class="phase-label">Sequel Trilogy</div>
+        <div class="franchise-grid">
+          <div class="f-card" style="--card-accent:#e85c4a;" data-id="sw-ep7" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2015</div><div class="card-title">Episode VII: The Force Awakens</div><div class="card-meta"><span class="rating">★ 7.8</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#e85c4a;" data-id="sw-ep8" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2017</div><div class="card-title">Episode VIII: The Last Jedi</div><div class="card-meta"><span class="rating">★ 7.0</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#e85c4a;" data-id="sw-ep9" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2019</div><div class="card-title">Episode IX: The Rise of Skywalker</div><div class="card-meta"><span class="rating">★ 6.4</span></div><div class="watch-btn"></div></div>
+        </div>
+      </div>
+      <div class="phase-group"><div class="phase-label">Anthology Films</div>
+        <div class="franchise-grid">
+          <div class="f-card" style="--card-accent:#b06aff;" data-id="rogue-one" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2016</div><div class="card-title">Rogue One</div><div class="card-meta"><span class="rating">★ 7.8</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#b06aff;" data-id="solo" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2018</div><div class="card-title">Solo: A Star Wars Story</div><div class="card-meta"><span class="rating">★ 6.9</span></div><div class="watch-btn"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="divider"></div>
+
+<!-- LOTR -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-icon" style="background:#0a1005;">💍</div>
+    <div class="section-title">Lord of the Rings</div>
+    <div class="section-count">LOTR + The Hobbit</div>
+  </div>
+  <div class="franchise">
+    <div class="franchise-header"><div class="franchise-title">MIDDLE-EARTH SAGA</div><div class="franchise-badge">6 FILMS</div></div>
+    <div class="franchise-body">
+      <div class="phase-group"><div class="phase-label">The Lord of the Rings Trilogy</div>
+        <div class="franchise-grid">
+          <div class="f-card" style="--card-accent:#c8a870;" data-id="fellowship" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2001</div><div class="card-title">The Fellowship of the Ring</div><div class="card-director">Dir. <span>Peter Jackson</span></div><div class="card-meta"><span class="rating">★ 8.9</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#c8a870;" data-id="two-towers" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2002</div><div class="card-title">The Two Towers</div><div class="card-director">Dir. <span>Peter Jackson</span></div><div class="card-meta"><span class="rating">★ 8.8</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#c8a870;" data-id="return-king" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2003</div><div class="card-title">The Return of the King</div><div class="card-director">Dir. <span>Peter Jackson</span></div><div class="card-meta"><span class="rating">★ 9.0</span></div><div class="watch-btn"></div></div>
+        </div>
+      </div>
+      <div class="phase-group"><div class="phase-label">The Hobbit Trilogy</div>
+        <div class="franchise-grid">
+          <div class="f-card" style="--card-accent:#5b8dee;" data-id="hobbit-1" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2012</div><div class="card-title">An Unexpected Journey</div><div class="card-director">Dir. <span>Peter Jackson</span></div><div class="card-meta"><span class="rating">★ 7.8</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#5b8dee;" data-id="hobbit-2" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2013</div><div class="card-title">The Desolation of Smaug</div><div class="card-director">Dir. <span>Peter Jackson</span></div><div class="card-meta"><span class="rating">★ 7.9</span></div><div class="watch-btn"></div></div>
+          <div class="f-card" style="--card-accent:#5b8dee;" data-id="hobbit-3" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2014</div><div class="card-title">The Battle of the Five Armies</div><div class="card-director">Dir. <span>Peter Jackson</span></div><div class="card-meta"><span class="rating">★ 7.4</span></div><div class="watch-btn"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="divider"></div>
+
+<!-- MEN IN BLACK -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-icon" style="background:#0a0a0a;">🕶️</div>
+    <div class="section-title">Men in Black</div>
+    <div class="section-count">All 4 Films</div>
+  </div>
+  <div class="franchise">
+    <div class="franchise-header"><div class="franchise-title">MEN IN BLACK SERIES</div><div class="franchise-badge">4 FILMS</div></div>
+    <div class="franchise-body"><div class="franchise-grid">
+      <div class="f-card" style="--card-accent:#e8c547;" data-id="mib1" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">1997</div><div class="card-title">Men in Black</div><div class="card-director">Dir. <span>Barry Sonnenfeld</span></div><div class="card-meta"><span class="rating">★ 7.3</span></div><div class="watch-btn"></div></div>
+      <div class="f-card" style="--card-accent:#e8c547;" data-id="mib2" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2002</div><div class="card-title">Men in Black II</div><div class="card-director">Dir. <span>Barry Sonnenfeld</span></div><div class="card-meta"><span class="rating">★ 6.0</span></div><div class="watch-btn"></div></div>
+      <div class="f-card" style="--card-accent:#e8c547;" data-id="mib3" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2012</div><div class="card-title">Men in Black 3</div><div class="card-director">Dir. <span>Barry Sonnenfeld</span></div><div class="card-meta"><span class="rating">★ 6.8</span></div><div class="watch-btn"></div></div>
+      <div class="f-card" style="--card-accent:#e8c547;" data-id="mib-intl" onclick="toggleWatch(this)"><div class="watched-stamp">✓</div><div class="card-year">2019</div><div class="card-title">Men in Black: International</div><div class="card-director">Dir. <span>F. Gary Gray</span></div><div class="card-meta"><span class="rating">★ 5.6</span></div><div class="watch-btn"></div></div>
+    </div></div>
+  </div>
+</div>
+<div class="divider"></div>
+
+<!-- TV SERIES -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-icon" style="background:#0a0a1a;">📺</div>
+    <div class="section-title">Television Series</div>
+    <div class="section-count">Specific Seasons</div>
+  </div>
+  <div class="grid">
+
+    <div class="card" style="--card-accent:#b06aff;" data-id="vampire-diaries" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">2009–2017 · CW</div><div class="card-title">The Vampire Diaries</div>
+      <div class="card-director">Created by <span>Kevin Williamson, Julie Plec</span></div>
+      <div class="tags"><span class="tag accent">All Seasons</span><span class="tag">Supernatural</span></div>
+      <div class="series-info">8 seasons · 171 eps · Stefan &amp; Damon Salvatore</div>
+      <div class="card-meta"><span class="rating">★ 7.7 IMDb</span><span class="type-badge series">Series</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+    <div class="card" style="--card-accent:#e85c4a;" data-id="narcos-finale" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">2012–2019 · Netflix</div><div class="card-title">Narcos — Final Episode</div>
+      <div class="card-director">Created by <span>Chris Brancato, Carlo Bernard</span></div>
+      <div class="tags"><span class="tag accent">S03E10</span><span class="tag">Crime</span></div>
+      <div class="series-info">"Going Back to Cali" · End of the Cali Cartel arc</div>
+      <div class="card-meta"><span class="rating">★ 8.8 IMDb</span><span class="type-badge series">Series</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+    <div class="card" style="--card-accent:#e8c547;" data-id="euphoria-s2" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">2019–PRESENT · HBO</div><div class="card-title">Euphoria — Season 2</div>
+      <div class="card-director">Created by <span>Sam Levinson</span></div>
+      <div class="tags"><span class="tag accent">Season 2</span><span class="tag">Drama</span></div>
+      <div class="series-info">2022 · 8 eps · Rue's relapse arc · Zendaya</div>
+      <div class="card-meta"><span class="rating">★ 8.4 IMDb</span><span class="type-badge series">Series</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+    <div class="card" style="--card-accent:#c8a870;" data-id="peaky-blinders-s3" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">2013–2022 · BBC</div><div class="card-title">Peaky Blinders — S3 Onwards</div>
+      <div class="card-director">Created by <span>Steven Knight</span></div>
+      <div class="tags"><span class="tag accent">S3–S6</span><span class="tag">Crime</span></div>
+      <div class="series-info">Seasons 3, 4, 5 &amp; 6 · Cillian Murphy</div>
+      <div class="card-meta"><span class="rating">★ 8.8 IMDb</span><span class="type-badge series">Series</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+    <div class="card" style="--card-accent:#5b8dee;" data-id="invincible" onclick="toggleWatch(this)">
+      <div class="watched-stamp">WATCHED</div>
+      <div class="card-year">2021–PRESENT · AMAZON</div><div class="card-title">Invincible</div>
+      <div class="card-director">Created by <span>Robert Kirkman</span></div>
+      <div class="tags"><span class="tag accent">Animation</span><span class="tag">Superhero</span></div>
+      <div class="series-info">All seasons · Adult animated · Mark Grayson</div>
+      <div class="card-meta"><span class="rating">★ 8.7 IMDb</span><span class="type-badge series">Series</span></div>
+      <div class="watch-btn"></div>
+    </div>
+
+  </div>
+</div>
+
+<div class="divider"></div>
+<div class="action-bar">
+  <button class="action-btn reset" onclick="resetAll()">↺ Reset All Progress</button>
+  <button class="action-btn mark-all" onclick="markAll()">✓ Mark Everything Watched</button>
+</div>
+<div style="text-align:center;font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:2px;padding-bottom:40px;">
+  SCHEMA · MARCH 2026 · PROGRESS SAVED IN YOUR BROWSER
+</div>
+
+</div>
+
+<script>
+  const STORAGE_KEY = 'screenlist_v2';
+
+  function getWatched() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch { return {}; }
+  }
+  function saveWatched(data) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {}
+  }
+  function getAllCards() {
+    return document.querySelectorAll('[data-id]');
+  }
+  function updateProgress() {
+    const all = getAllCards();
+    const watched = getWatched();
+    const total = all.length;
+    const done = Object.values(watched).filter(Boolean).length;
+    document.getElementById('watched-count').textContent = done;
+    document.getElementById('total-count').textContent = total;
+    const pct = total ? (done / total * 100) : 0;
+    document.getElementById('progress-fill').style.width = pct.toFixed(1) + '%';
+  }
+  function toggleWatch(el) {
+    const id = el.dataset.id;
+    const watched = getWatched();
+    watched[id] = !watched[id];
+    saveWatched(watched);
+    el.classList.toggle('watched', !!watched[id]);
+    updateProgress();
+  }
+  function loadState() {
+    const watched = getWatched();
+    getAllCards().forEach(card => {
+      card.classList.toggle('watched', !!watched[card.dataset.id]);
+    });
+    updateProgress();
+  }
+  function setFilter(type, btn) {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const main = document.getElementById('main');
+    main.classList.remove('hide-watched', 'show-watched-only');
+    if (type === 'unwatched') main.classList.add('hide-watched');
+    if (type === 'watched') main.classList.add('show-watched-only');
+  }
+  function resetAll() {
+    if (!confirm('Reset all watched progress?')) return;
+    saveWatched({});
+    loadState();
+  }
+  function markAll() {
+    const data = {};
+    getAllCards().forEach(c => { data[c.dataset.id] = true; });
+    saveWatched(data);
+    loadState();
+  }
+  loadState();
+</script>
+</body>
+</html>
